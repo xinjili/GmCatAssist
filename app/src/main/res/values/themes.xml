@@ -10,6 +10,20 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
+    <!--
+        扫码页继承 AppCompatActivity，它的主题必须派生自 Theme.AppCompat，
+        否则启动时直接抛 IllegalStateException。
+    -->
+    <style name="ScanTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorPrimaryDark">@color/brand_dark</item>
+        <item name="colorAccent">@color/brand</item>
+        <item name="android:statusBarColor">@color/brand</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
     <style name="Label">
         <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/text_secondary</item>

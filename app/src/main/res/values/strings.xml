@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">光猫快连</string>
     <string name="settings_title">识别设置</string>
+    <string name="scan_title">扫码录 SN</string>
     <string name="admin_title">光猫后台</string>
 
     <string name="shoot">拍照识别</string>

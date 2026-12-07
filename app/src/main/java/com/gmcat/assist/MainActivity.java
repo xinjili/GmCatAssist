@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private Button btnAdmin;
     private Button btnAdminTop;
     private Button btnSpeedTest;
+    private Button btnScanSn;
     private TextView btnSettings;
     private TextView tvSubtitle;
     private TextView tvStatus;
@@ -118,6 +119,7 @@ public class MainActivity extends Activity {
         btnAdmin = findViewById(R.id.btnAdmin);
         btnAdminTop = findViewById(R.id.btnAdminTop);
         btnSpeedTest = findViewById(R.id.btnSpeedTest);
+        btnScanSn = findViewById(R.id.btnScanSn);
         btnSettings = findViewById(R.id.btnSettings);
         tvSubtitle = findViewById(R.id.tvSubtitle);
         tvStatus = findViewById(R.id.tvStatus);
@@ -157,6 +159,8 @@ public class MainActivity extends Activity {
         btnAdmin.setOnClickListener(v -> openAdmin());
         btnAdminTop.setOnClickListener(v -> openAdmin());
         btnSpeedTest.setOnClickListener(v -> openSpeedTest());
+        btnScanSn.setOnClickListener(v ->
+                startActivity(new Intent(this, ScanActivity.class)));
         btnSettings.setOnClickListener(v ->
                 startActivity(new Intent(this, SettingsActivity.class)));
 

@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
 
+    <!-- 连续扫码录 SN 用，需要直接取摄像头画面 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
@@ -58,6 +61,15 @@
             android:exported="false"
             android:label="@string/settings_title"
             android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ScanActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:label="@string/scan_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/ScanTheme"
             android:windowSoftInputMode="adjustResize" />
 
     </application>

@@ -108,6 +108,17 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
+        <!-- 扫码录 SN（与识别无关，扫领来的设备用） -->
+        <Button
+            android:id="@+id/btnScanSn"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_btn_ghost"
+            android:text="扫码录 SN"
+            android:textColor="@color/brand"
+            android:textSize="15sp" />
+
         <!-- 加载中 -->
         <LinearLayout
             android:id="@+id/boxLoading"
