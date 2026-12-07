@@ -46,6 +46,9 @@ public final class VisionClient {
         /** 标签上是否印了独立的 5G 无线名称。双频合一的设备只有一个名字。 */
         public boolean hasSeparate5g = true;
 
+        /** 是否走了第二轮复核。 */
+        public boolean secondPass = false;
+
         /** 至少有一组 SSID + 密码可用。 */
         public boolean usable() {
             boolean a = !ssid5g.isEmpty() && !pwd5g.isEmpty();
@@ -102,24 +105,62 @@ public final class VisionClient {
             + "\"has_separate_5g\":true,\"confidence\":\"\",\"notes\":\"\"}";
 
     public static Result recognize(Context ctx, Uri imageUri) throws Exception {
-        byte[] jpeg = loadAndCompress(ctx, imageUri, 1600);
+        byte[] jpeg = loadAndCompress(ctx, imageUri, 2000);
         String b64 = Base64.encodeToString(jpeg, Base64.NO_WRAP);
+        Result r = requestWithFallback(ctx, b64, null);
+        if (needsSecondPass(r)) {
+            // 关键字段缺失或模型自评不可靠，用它自己给的线索再问一次
+            r = requestWithFallback(ctx, b64, verifyPrompt(r));
+            r.secondPass = true;
+        }
+        return r;
+    }
+
+    /** 第一次结果是否值得复核。宁可多花一次请求，也别让人手动去核对。 */
+    private static boolean needsSecondPass(Result r) {
+        if (r == null) {
+            return false;
+        }
+        boolean noWifi = r.ssid24g.isEmpty() || r.pwd24g.isEmpty();
+        boolean noAdmin = r.adminUser.isEmpty() || r.adminPassword.isEmpty();
+        boolean lowConf = "low".equals(r.confidence) || "medium".equals(r.confidence);
+        return noWifi || noAdmin || lowConf;
+    }
+
+    /** 让模型带着第一次的结果重新核对，重点看容易认错的字符。 */
+    private static String verifyPrompt(Result first) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(PROMPT);
+        sb.append("\n\n【复核任务】这是第二次识别。上一次的结果如下，可能有错，请重新完整看一遍图片：\n");
+        sb.append("无线名称: ").append(first.ssid24g.isEmpty() ? "(未识别)" : first.ssid24g).append('\n');
+        sb.append("无线密码: ").append(first.pwd24g.isEmpty() ? "(未识别)" : first.pwd24g).append('\n');
+        sb.append("后台账号: ").append(first.adminUser.isEmpty() ? "(未识别)" : first.adminUser).append('\n');
+        sb.append("后台密码: ").append(first.adminPassword.isEmpty() ? "(未识别)" : first.adminPassword).append('\n');
+        sb.append("SN: ").append(first.sn.isEmpty() ? "(未识别)" : first.sn).append('\n');
+        sb.append("\n请逐字符核对上面每一项与图片是否一致，尤其是 0/O、1/l/I、5/S、8/B、2/Z。\n");
+        sb.append("对的地方保持不变，错的地方改正，缺失的补上。\n");
+        sb.append("仍然只输出 JSON。如果某项确实在图上找不到，就留空，不要猜测。");
+        return sb.toString();
+    }
+
+    /** 先尝试关思考，失败则去掉该字段重试。 */
+    private static Result requestWithFallback(Context ctx, String base64, String promptOverride)
+            throws Exception {
         try {
-            return callApi(ctx, b64, true);
+            return callApi(ctx, base64, true, promptOverride);
         } catch (Exception e) {
-            // 少数兼容服务不认 thinking 字段，去掉再试一次
             String m = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
             boolean fieldRejected = m.contains("thinking") || m.contains("reasoning")
                     || m.contains("unknown") || m.contains("extra field");
             if (fieldRejected) {
-                return callApi(ctx, b64, false);
+                return callApi(ctx, base64, false, promptOverride);
             }
             throw e;
         }
     }
 
-    private static Result callApi(Context ctx, String base64, boolean disableThinking)
-            throws Exception {
+    private static Result callApi(Context ctx, String base64, boolean disableThinking,
+                                  String promptOverride) throws Exception {
         String url = endpoint(Prefs.baseUrl(ctx));
         String key = Prefs.apiKey(ctx);
         String model = Prefs.model(ctx);
@@ -145,7 +186,7 @@ public final class VisionClient {
 
         JSONObject textPart = new JSONObject();
         textPart.put("type", "text");
-        textPart.put("text", PROMPT);
+        textPart.put("text", promptOverride == null ? PROMPT : promptOverride);
         content.put(textPart);
 
         JSONObject imagePart = new JSONObject();
@@ -458,9 +499,13 @@ public final class VisionClient {
             throw new IOException("照片读取失败，请重拍");
         }
 
+        // 只有在照片远超上限时才用 inSampleSize 粗降采样省内存。
+        // 注意：inSampleSize 只能是 2 的幂，3000px 的照片会被砍到 1500px，
+        // 再放大回 1600 就白损失了细节。所以阈值放到 2 倍，让大多数手机照片
+        // 走原图解码 + 一次性高质量缩放，避免二次重采样造成的字迹模糊。
         int longest = Math.max(bounds.outWidth, bounds.outHeight);
         int sample = 1;
-        while (longest / (sample * 2) >= maxSide) {
+        while (longest / (sample * 2) >= maxSide * 2) {
             sample *= 2;
         }
 
@@ -485,6 +530,7 @@ public final class VisionClient {
         int h = bmp.getHeight();
         int cur = Math.max(w, h);
         if (cur > maxSide) {
+            // 一次缩放到底，用双线性滤波保住笔画边缘
             float f = maxSide / (float) cur;
             Bitmap scaled = Bitmap.createScaledBitmap(bmp, Math.max(1, Math.round(w * f)),
                     Math.max(1, Math.round(h * f)), true);

@@ -329,9 +329,22 @@ public class MainActivity extends Activity {
         use5g = show5g;
         applySelection();
 
-        if (!r.note.isEmpty() || "low".equals(r.confidence) || "medium".equals(r.confidence)) {
+        if (!r.note.isEmpty() || "low".equals(r.confidence) || "medium".equals(r.confidence)
+                || r.secondPass) {
             tvNote.setVisibility(View.VISIBLE);
-            String why = r.note.isEmpty() ? "识别把握不大" : r.note;
+            StringBuilder why = new StringBuilder();
+            if (!r.note.isEmpty()) {
+                why.append(r.note);
+            }
+            if (r.secondPass) {
+                if (why.length() > 0) {
+                    why.append("；");
+                }
+                why.append("已复核一次");
+            }
+            if (why.length() == 0) {
+                why.append("识别把握不大");
+            }
             tvNote.setText("提示：" + why + "，建议核对标签原件");
         } else {
             tvNote.setVisibility(View.GONE);
