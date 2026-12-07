@@ -12,10 +12,12 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -43,10 +45,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 连续扫码录 SN。
+ * 连续扫码录 SN，按设备类型分组。
  *
- * <p>扫到即存，同一条不会重复入列；条形码扫不出的可以手输，回车保存。
- * 攒够后一次性复制成每行一个的纯文本。
+ * <p>顶部选类型，扫到的 SN 归到该类型下；列表按类型分组显示，每组可单独复制，
+ * 底部「复制全部」按类型拼接，类型名就是分割线。
  */
 public class ScanActivity extends AppCompatActivity {
 
@@ -58,15 +60,18 @@ public class ScanActivity extends AppCompatActivity {
     private TextView tvScanHint;
     private TextView tvLastHit;
     private TextView tvCount;
+    private TextView tvTitle;
     private TextView btnBack;
     private EditText etManual;
     private Button btnAddManual;
     private Button btnClear;
     private Button btnCopyAll;
     private ListView list;
+    private LinearLayout chipBox;
 
-    private final List<String> items = new ArrayList<>();
-    private ItemAdapter adapter;
+    private final List<SnStore.Group> groups = new ArrayList<>();
+    private String activeGroup;
+    private RowAdapter adapter;
 
     private ProcessCameraProvider cameraProvider;
     private BarcodeScanner scanner;
@@ -84,9 +89,13 @@ public class ScanActivity extends AppCompatActivity {
         bindViews();
         bindClicks();
 
-        adapter = new ItemAdapter();
+        groups.addAll(SnStore.load(this));
+        activeGroup = SnStore.activeGroup(this);
+
+        buildChips();
+        adapter = new RowAdapter();
         list.setAdapter(adapter);
-        refreshCount();
+        refreshAll();
 
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera();
@@ -101,12 +110,14 @@ public class ScanActivity extends AppCompatActivity {
         tvScanHint = findViewById(R.id.tvScanHint);
         tvLastHit = findViewById(R.id.tvLastHit);
         tvCount = findViewById(R.id.tvCount);
+        tvTitle = findViewById(R.id.tvTitle);
         btnBack = findViewById(R.id.btnBack);
         etManual = findViewById(R.id.etManual);
         btnAddManual = findViewById(R.id.btnAddManual);
         btnClear = findViewById(R.id.btnClear);
         btnCopyAll = findViewById(R.id.btnCopyAll);
         list = findViewById(R.id.list);
+        chipBox = findViewById(R.id.chipBox);
     }
 
     private void bindClicks() {
@@ -115,7 +126,6 @@ public class ScanActivity extends AppCompatActivity {
         btnClear.setOnClickListener(v -> confirmClear());
         btnCopyAll.setOnClickListener(v -> copyAll());
 
-        // 手输框回车即保存，方便连打
         etManual.setOnEditorActionListener((v, actionId, event) -> {
             boolean enter = actionId == EditorInfo.IME_ACTION_DONE
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
@@ -126,6 +136,90 @@ public class ScanActivity extends AppCompatActivity {
             }
             return false;
         });
+    }
+
+    // ---------------- 类型选择 ----------------
+
+    private void buildChips() {
+        chipBox.removeAllViews();
+
+        List<String> names = SnStore.defaultGroupNames();
+        for (SnStore.Group g : groups) {
+            if (!names.contains(g.name)) {
+                names.add(g.name);
+            }
+        }
+
+        for (final String name : names) {
+            TextView chip = new TextView(this);
+            int count = countOf(name);
+            chip.setText(count > 0 ? name + " " + count : name);
+            chip.setTextSize(13);
+            chip.setPadding(dp(13), dp(7), dp(13), dp(7));
+            chip.setOnClickListener(v -> selectGroup(name));
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = dp(7);
+            chip.setLayoutParams(lp);
+            chipBox.addView(chip);
+            applyChipStyle(chip, name.equals(activeGroup));
+        }
+
+        // 「＋」自定义类型
+        TextView add = new TextView(this);
+        add.setText("＋");
+        add.setTextSize(15);
+        add.setPadding(dp(13), dp(5), dp(13), dp(5));
+        add.setBackgroundResource(R.drawable.bg_chip_off);
+        add.setTextColor(getColor(R.color.brand));
+        add.setOnClickListener(v -> promptNewGroup());
+        chipBox.addView(add);
+    }
+
+    private void applyChipStyle(TextView chip, boolean on) {
+        chip.setBackgroundResource(on ? R.drawable.bg_chip_on : R.drawable.bg_chip_off);
+        chip.setTextColor(getColor(on ? R.color.brand : R.color.text_secondary));
+        chip.setTypeface(null, on ? android.graphics.Typeface.BOLD
+                : android.graphics.Typeface.NORMAL);
+    }
+
+    private void selectGroup(String name) {
+        activeGroup = name;
+        SnStore.setActiveGroup(this, name);
+        buildChips();
+    }
+
+    private void promptNewGroup() {
+        final EditText input = new EditText(this);
+        input.setHint("例如：智能音箱");
+        input.setTextSize(15);
+        input.setPadding(dp(16), dp(12), dp(16), dp(12));
+        new AlertDialog.Builder(this)
+                .setTitle("新增设备类型")
+                .setView(input)
+                .setPositiveButton("添加", (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (TextUtils.isEmpty(name)) {
+                        return;
+                    }
+                    SnStore.findOrCreate(groups, name);
+                    SnStore.save(this, groups);
+                    selectGroup(name);
+                    adapter.notifyDataSetChanged();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private int countOf(String name) {
+        for (SnStore.Group g : groups) {
+            if (g.name.equals(name)) {
+                return g.items.size();
+            }
+        }
+        return 0;
     }
 
     // ---------------- 相机与识别 ----------------
@@ -171,7 +265,6 @@ public class ScanActivity extends AppCompatActivity {
         preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
         ImageAnalysis analysis = new ImageAnalysis.Builder()
-                // 只取最新帧，识别跟不上时丢旧帧，不会越积越卡
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build();
         analysis.setAnalyzer(analyzer, this::analyzeFrame);
@@ -182,7 +275,8 @@ public class ScanActivity extends AppCompatActivity {
                     preview, analysis);
             tvScanHint.setText("对准二维码或条形码");
             ui.postDelayed(() -> {
-                if (tvScanHint != null && "对准二维码或条形码".contentEquals(tvScanHint.getText())) {
+                if (tvScanHint != null
+                        && "对准二维码或条形码".contentEquals(tvScanHint.getText())) {
                     tvScanHint.setVisibility(View.GONE);
                 }
             }, 2000);
@@ -219,7 +313,6 @@ public class ScanActivity extends AppCompatActivity {
                 .addOnCompleteListener(t -> proxy.close());
     }
 
-    /** 识别回调可能在后台线程，统一切回主线程处理。 */
     private void onBarcodeRead(String raw) {
         final String value = raw.trim();
         ui.post(() -> {
@@ -249,18 +342,30 @@ public class ScanActivity extends AppCompatActivity {
         if (TextUtils.isEmpty(value)) {
             return;
         }
-        if (items.contains(value)) {
-            toast("已在列表里，跳过");
+        String existsIn = SnStore.groupOf(groups, value);
+        if (existsIn != null) {
+            toast("已在「" + existsIn + "」里，跳过");
             showHit(value, "重复，已跳过");
             return;
         }
-        items.add(value);
+
+        SnStore.Group g = SnStore.findOrCreate(groups, activeGroup);
+        g.items.add(value);
+        SnStore.save(this, groups);
+
         adapter.notifyDataSetChanged();
-        list.setSelection(items.size() - 1);
-        refreshCount();
-        showHit(value, fromCamera ? "已加入" : "已手动加入");
+        scrollToGroup(activeGroup);
+        refreshAll();
+        showHit(value, "已加入「" + activeGroup + "」");
         if (fromCamera) {
             haptic();
+        }
+    }
+
+    private void scrollToGroup(String name) {
+        int pos = adapter.positionOfGroup(name);
+        if (pos >= 0) {
+            list.setSelection(pos);
         }
     }
 
@@ -277,49 +382,69 @@ public class ScanActivity extends AppCompatActivity {
         }
     };
 
-    private void refreshCount() {
-        tvCount.setText(items.size() + " 条");
-        btnClear.setEnabled(!items.isEmpty());
-        btnCopyAll.setEnabled(!items.isEmpty());
-        btnCopyAll.setText(items.isEmpty() ? "复制全部" : "复制全部（" + items.size() + "）");
+    private void refreshAll() {
+        int total = SnStore.totalCount(groups);
+        tvCount.setText(total + " 条");
+        btnClear.setEnabled(total > 0);
+        btnCopyAll.setEnabled(total > 0);
+        btnCopyAll.setText(total > 0 ? "复制全部（" + total + "）" : "复制全部");
     }
 
-    private void removeAt(int index) {
-        if (index < 0 || index >= items.size()) {
+    private void removeAt(SnStore.Group g, int index) {
+        if (index < 0 || index >= g.items.size()) {
             return;
         }
-        items.remove(index);
+        g.items.remove(index);
+        SnStore.save(this, groups);
         adapter.notifyDataSetChanged();
-        refreshCount();
+        refreshAll();
+        buildChips();
     }
 
     // ---------------- 复制与清空 ----------------
 
+    private void copyGroup(SnStore.Group g) {
+        if (g.items.isEmpty()) {
+            toast("「" + g.name + "」还没有 SN");
+            return;
+        }
+        copy(SnStore.textOf(g));
+        toast("已复制「" + g.name + "」" + g.items.size() + " 条");
+    }
+
     private void copyAll() {
-        if (items.isEmpty()) {
+        int total = SnStore.totalCount(groups);
+        if (total == 0) {
             toast("还没有录入");
             return;
         }
-        // 需求就是每行一个，末尾不加空行
-        String text = TextUtils.join("\n", items);
+        copy(SnStore.textAll(groups));
+        toast("已复制 " + total + " 条，去微信粘贴吧");
+    }
+
+    private void copy(String text) {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("sn", text));
         }
-        toast("已复制 " + items.size() + " 条，去微信粘贴吧");
     }
 
     private void confirmClear() {
-        if (items.isEmpty()) {
+        int total = SnStore.totalCount(groups);
+        if (total == 0) {
             return;
         }
         new AlertDialog.Builder(this)
                 .setTitle("清空列表")
-                .setMessage("会清掉已录入的 " + items.size() + " 条。如果还没复制，先复制一下。")
+                .setMessage("会清掉全部 " + total + " 条。如果还没复制，先复制一下。")
                 .setPositiveButton("清空", (d, w) -> {
-                    items.clear();
+                    for (SnStore.Group g : groups) {
+                        g.items.clear();
+                    }
+                    SnStore.save(this, groups);
                     adapter.notifyDataSetChanged();
-                    refreshCount();
+                    refreshAll();
+                    buildChips();
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -363,6 +488,10 @@ public class ScanActivity extends AppCompatActivity {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -380,15 +509,67 @@ public class ScanActivity extends AppCompatActivity {
         }
     }
 
-    private class ItemAdapter extends BaseAdapter {
+    // ---------------- 列表适配 ----------------
+
+    private static final int TYPE_HEADER = 0;
+    private static final int TYPE_ITEM = 1;
+
+    /** 扁平的「组标题 / SN 行」序列，空组不显示。 */
+    private static class Row {
+        SnStore.Group group;
+        int index;   // >=0 表示 SN 行，-1 表示组标题
+    }
+
+    private class RowAdapter extends BaseAdapter {
+
+        private final List<Row> rows = new ArrayList<>();
+
+        RowAdapter() {
+            rebuild();
+        }
+
+        void rebuild() {
+            rows.clear();
+            for (SnStore.Group g : groups) {
+                if (g.items.isEmpty()) {
+                    continue;
+                }
+                Row h = new Row();
+                h.group = g;
+                h.index = -1;
+                rows.add(h);
+                for (int i = 0; i < g.items.size(); i++) {
+                    Row r = new Row();
+                    r.group = g;
+                    r.index = i;
+                    rows.add(r);
+                }
+            }
+        }
+
+        @Override
+        public void notifyDataSetChanged() {
+            rebuild();
+            super.notifyDataSetChanged();
+        }
+
+        int positionOfGroup(String name) {
+            for (int i = 0; i < rows.size(); i++) {
+                if (rows.get(i).index == -1 && rows.get(i).group.name.equals(name)) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         @Override
         public int getCount() {
-            return items.size();
+            return rows.size();
         }
 
         @Override
         public Object getItem(int position) {
-            return items.get(position);
+            return rows.get(position);
         }
 
         @Override
@@ -397,19 +578,51 @@ public class ScanActivity extends AppCompatActivity {
         }
 
         @Override
-        public View getView(int position, View convertView, android.view.ViewGroup parent) {
+        public int getViewTypeCount() {
+            return 2;
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            return rows.get(position).index == -1 ? TYPE_HEADER : TYPE_ITEM;
+        }
+
+        @Override
+        public boolean isEnabled(int position) {
+            return false;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            Row row = rows.get(position);
+            if (row.index == -1) {
+                View v = convertView;
+                if (v == null || v.findViewById(R.id.tvGroupName) == null) {
+                    v = getLayoutInflater().inflate(R.layout.item_group_header, parent, false);
+                }
+                TextView name = v.findViewById(R.id.tvGroupName);
+                TextView count = v.findViewById(R.id.tvGroupCount);
+                TextView copy = v.findViewById(R.id.tvCopyGroup);
+
+                name.setText(row.group.name);
+                count.setText("共 " + row.group.items.size() + " 条");
+                copy.setOnClickListener(x -> copyGroup(row.group));
+                return v;
+            }
+
             View v = convertView;
-            if (v == null) {
+            if (v == null || v.findViewById(R.id.tvValue) == null) {
                 v = getLayoutInflater().inflate(R.layout.item_scan, parent, false);
             }
-            TextView tvIndex = v.findViewById(R.id.tvIndex);
-            TextView tvValue = v.findViewById(R.id.tvValue);
-            TextView tvDel = v.findViewById(R.id.tvDel);
+            TextView idx = v.findViewById(R.id.tvIndex);
+            TextView value = v.findViewById(R.id.tvValue);
+            TextView del = v.findViewById(R.id.tvDel);
 
-            tvIndex.setText(String.valueOf(position + 1));
-            tvValue.setText(items.get(position));
-            final int idx = position;
-            tvDel.setOnClickListener(x -> removeAt(idx));
+            idx.setText(String.valueOf(row.index + 1));
+            value.setText(row.group.items.get(row.index));
+            final SnStore.Group g = row.group;
+            final int i = row.index;
+            del.setOnClickListener(x -> removeAt(g, i));
             return v;
         }
     }

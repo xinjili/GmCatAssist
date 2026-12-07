@@ -8,8 +8,8 @@ android {
         applicationId "com.gmcat.assist"
         minSdk 29
         targetSdk 34
-        versionCode 18
-        versionName "3.0"
+        versionCode 19
+        versionName "3.1"
 
         // ML Kit 的 .so 每个架构约 4~6MB，x86/x86_64 只有模拟器用得上。
         // 真机全是 ARM，裁掉这两个能省 11MB 左右。
