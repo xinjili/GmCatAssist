@@ -74,10 +74,25 @@ public final class SnRules {
     }
 
     /**
-     * 从一批候选里挑最该采用的那一个。
+     * 当前选中的类型是否需要用 STB ID 严格筛选。
+     *
+     * <p>只有机顶盒类的标签会并排印多个条码（STB ID / SN / MAC / 遥控器 SN），
+     * 才需要挑。光猫、FTTR、摄像头等设备的码直接收即可，
+     * 套用 STB ID 规则反而会把正确内容判成「不是 STB ID」而拒收。
+     */
+    public static boolean needsStbFilter(String groupName) {
+        if (groupName == null) {
+            return false;
+        }
+        String n = groupName.replace(" ", "");
+        return n.contains("机顶盒") || n.contains("IPTV") || n.contains("OTT");
+    }
+
+    /**
+     * 从一批候选里挑最该采用的那一个（机顶盒类专用）。
      *
      * <p>规则：STB ID 优先，其次光猫 SN；MAC 和遥控器 SN 一律不采用。
-     * 只有一个候选且类型不明确时，返回 UNKNOWN 供调用方提示用户。
+     * 全都认不出来时返回 null，由调用方提示用户。
      */
     public static String pickBest(String[] candidates) {
         if (candidates == null || candidates.length == 0) {

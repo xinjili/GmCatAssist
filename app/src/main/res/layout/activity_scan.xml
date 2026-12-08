@@ -71,9 +71,11 @@
     </HorizontalScrollView>
 
     <TextView
+        android:id="@+id/tvModeHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingLeft="14dp"
+        android:paddingRight="14dp"
         android:paddingBottom="6dp"
         android:text="新扫到的会归到上面选中的类型"
         android:textColor="@color/text_hint"

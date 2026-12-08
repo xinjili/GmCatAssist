@@ -61,6 +61,7 @@ public class ScanActivity extends AppCompatActivity {
     private TextView tvLastHit;
     private TextView tvCount;
     private TextView tvTitle;
+    private TextView tvModeHint;
     private TextView btnBack;
     private EditText etManual;
     private Button btnAddManual;
@@ -96,6 +97,7 @@ public class ScanActivity extends AppCompatActivity {
         adapter = new RowAdapter();
         list.setAdapter(adapter);
         refreshAll();
+        updateModeHint();
 
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera();
@@ -111,6 +113,7 @@ public class ScanActivity extends AppCompatActivity {
         tvLastHit = findViewById(R.id.tvLastHit);
         tvCount = findViewById(R.id.tvCount);
         tvTitle = findViewById(R.id.tvTitle);
+        tvModeHint = findViewById(R.id.tvModeHint);
         btnBack = findViewById(R.id.btnBack);
         etManual = findViewById(R.id.etManual);
         btnAddManual = findViewById(R.id.btnAddManual);
@@ -189,6 +192,19 @@ public class ScanActivity extends AppCompatActivity {
         activeGroup = name;
         SnStore.setActiveGroup(this, name);
         buildChips();
+        updateModeHint();
+    }
+
+    /** 提示当前类型是否在按 STB ID 严格挑选，避免用户困惑于行为差异。 */
+    private void updateModeHint() {
+        if (tvModeHint == null) {
+            return;
+        }
+        if (SnRules.needsStbFilter(activeGroup)) {
+            tvModeHint.setText("「" + activeGroup + "」：只录 STB ID，标签上其他码自动忽略");
+        } else {
+            tvModeHint.setText("「" + activeGroup + "」：新扫到的会归到这个类型");
+        }
     }
 
     private void promptNewGroup() {
@@ -320,31 +336,53 @@ public class ScanActivity extends AppCompatActivity {
     /**
      * 一批候选里挑出该录的那个。
      *
-     * <p>STB ID / 光猫 SN 优先；MAC、遥控器 SN 一律丢弃；
-     * 全都认不出来时不瞎猜，提示用户手动输入。
+     * <p>只有机顶盒类类型才按 STB ID 严格挑；其他设备直接取第一个非空码，
+     * 因为它们的标签通常只有一个码，套用 STB 规则会把正确内容误拒。
      */
     private void onBarcodesRead(final String[] candidates) {
         ui.post(() -> {
-            String picked = SnRules.pickBest(candidates);
-            if (picked == null) {
-                // 画面里有码但都不符合规则，多半是扫到了 MAC 或遥控器 SN
-                String first = "";
-                int ignored = 0;
+            boolean stbMode = SnRules.needsStbFilter(activeGroup);
+
+            String picked;
+            int ignored = 0;
+            if (stbMode) {
+                picked = SnRules.pickBest(candidates);
+                if (picked == null) {
+                    // 画面里有码但都不符合规则，多半扫到了 MAC 或遥控器 SN
+                    String first = "";
+                    int seen = 0;
+                    for (String c : candidates) {
+                        if (c.isEmpty()) {
+                            continue;
+                        }
+                        if (first.isEmpty()) {
+                            first = c;
+                        }
+                        seen++;
+                    }
+                    if (!first.isEmpty()) {
+                        SnRules.Kind k = SnRules.classify(first);
+                        showHit("已忽略 " + seen + " 个码（" + SnRules.label(k) + "）",
+                                "不是 STB ID，请对准上面的条码");
+                    }
+                    return;
+                }
                 for (String c : candidates) {
-                    if (c.isEmpty()) {
-                        continue;
+                    if (!c.isEmpty() && !c.equals(picked)) {
+                        ignored++;
                     }
-                    if (first.isEmpty()) {
-                        first = c;
+                }
+            } else {
+                picked = "";
+                for (String c : candidates) {
+                    if (!c.isEmpty()) {
+                        picked = c;
+                        break;
                     }
-                    ignored++;
                 }
-                if (!first.isEmpty()) {
-                    SnRules.Kind k = SnRules.classify(first);
-                    showHit("已忽略 " + ignored + " 个码（" + SnRules.label(k) + "）",
-                            "不是 STB ID，请对准上面的条码");
+                if (picked.isEmpty()) {
+                    return;
                 }
-                return;
             }
 
             long now = System.currentTimeMillis();
@@ -354,12 +392,6 @@ public class ScanActivity extends AppCompatActivity {
             lastValue = picked;
             lastHitAt = now;
 
-            int ignored = 0;
-            for (String c : candidates) {
-                if (!c.isEmpty() && !c.equals(picked)) {
-                    ignored++;
-                }
-            }
             addValue(picked, true, ignored);
         });
     }
