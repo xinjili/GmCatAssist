@@ -1,0 +1,120 @@
+package com.gmcat.assist;
+
+import java.util.regex.Pattern;
+
+/**
+ * 判断扫到的条码文本属于哪类编号。
+ *
+ * <p>机顶盒标签上常并排印四个条码：STB ID、SN、MAC、遥控器 SN。扫码器会把它们
+ * **全部**解出来，而用户只要 STB ID。所以不能取第一个，必须按格式挑。
+ *
+ * <p>运营商定制盒的 STB ID 是 32 位十六进制（规范见运营商机顶盒技术规范），
+ * 标签上常在前面多印一个 0，实际是 33 位、以 0033 开头。
+ */
+public final class SnRules {
+
+    /** 33 位或 32 位，以 00 或 10 开头（运营商编号段），纯十六进制。 */
+    private static final Pattern STB_ID = Pattern.compile("^(00|10)[0-9A-Fa-f]{30,31}$");
+
+    /** 33 位、0033 开头，最严格的形态。 */
+    private static final Pattern STB_ID_STRICT = Pattern.compile("^0033[0-9A-Fa-f]{29}$");
+
+    /** 华为等光猫的 SN：HWTC 字面，或等价的十六进制 48575443。 */
+    private static final Pattern ONT_SN = Pattern.compile("^(HWTC[0-9A-Za-z]{8,20}|48575443[0-9A-Fa-f]{8,20})$");
+
+    private static final Pattern MAC = Pattern.compile(
+            "^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$");
+
+    private SnRules() {
+    }
+
+    /** 判定结果。 */
+    public enum Kind {
+        /** 明确是 STB ID。 */
+        STB_ID,
+        /** 明确是光猫 SN（HWTC / 48575443）。 */
+        ONT_SN,
+        /** 看起来是 MAC。 */
+        MAC,
+        /** 遥控器 SN 之类，明确要丢弃。 */
+        REMOTE,
+        /** 认不出来，格式不匹配任何规则。 */
+        UNKNOWN,
+    }
+
+    public static Kind classify(String raw) {
+        if (raw == null) {
+            return Kind.UNKNOWN;
+        }
+        // 有些条码印刷时带空格或连字符，先去掉再判断
+        String v = raw.trim().replaceAll("[\\s\\-]", "");
+        if (v.isEmpty()) {
+            return Kind.UNKNOWN;
+        }
+
+        if (STB_ID_STRICT.matcher(v).matches() || STB_ID.matcher(v).matches()) {
+            return Kind.STB_ID;
+        }
+        if (MAC.matcher(raw.trim()).matches()) {
+            return Kind.MAC;
+        }
+        if (ONT_SN.matcher(v).matches()) {
+            return Kind.ONT_SN;
+        }
+        // 遥控器 SN：标签上以 99 开头的 15~20 位纯数字
+        if (v.matches("^99\\d{13,18}$")) {
+            return Kind.REMOTE;
+        }
+        return Kind.UNKNOWN;
+    }
+
+    /** 是否值得自动录入（明确属于可识别类型）。 */
+    public static boolean isUsable(Kind k) {
+        return k == Kind.STB_ID || k == Kind.ONT_SN;
+    }
+
+    /**
+     * 从一批候选里挑最该采用的那一个。
+     *
+     * <p>规则：STB ID 优先，其次光猫 SN；MAC 和遥控器 SN 一律不采用。
+     * 只有一个候选且类型不明确时，返回 UNKNOWN 供调用方提示用户。
+     */
+    public static String pickBest(String[] candidates) {
+        if (candidates == null || candidates.length == 0) {
+            return null;
+        }
+        String bestStb = null;
+        String bestOnt = null;
+        for (String c : candidates) {
+            if (c == null || c.trim().isEmpty()) {
+                continue;
+            }
+            Kind k = classify(c);
+            if (k == Kind.STB_ID && bestStb == null) {
+                bestStb = c.trim();
+            } else if (k == Kind.ONT_SN && bestOnt == null) {
+                bestOnt = c.trim();
+            }
+        }
+        if (bestStb != null) {
+            return bestStb;
+        }
+        return bestOnt;
+    }
+
+    /** 给用户看的类型名。 */
+    public static String label(Kind k) {
+        switch (k) {
+            case STB_ID:
+                return "STB ID";
+            case ONT_SN:
+                return "光猫 SN";
+            case MAC:
+                return "MAC 地址";
+            case REMOTE:
+                return "遥控器 SN";
+            default:
+                return "未知格式";
+        }
+    }
+}

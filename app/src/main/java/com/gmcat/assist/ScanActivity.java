@@ -302,27 +302,65 @@ public class ScanActivity extends AppCompatActivity {
 
         scanner.process(image)
                 .addOnSuccessListener(barcodes -> {
-                    for (Barcode b : barcodes) {
-                        String v = b.getRawValue();
-                        if (v != null && !v.trim().isEmpty()) {
-                            onBarcodeRead(v);
-                            break;
-                        }
+                    if (barcodes.isEmpty()) {
+                        return;
                     }
+                    // 机顶盒标签上并排四个条码，全部都会被解出来。
+                    // 不能取第一个（顺序不保证），要收集全部再按格式挑。
+                    String[] all = new String[barcodes.size()];
+                    for (int i = 0; i < barcodes.size(); i++) {
+                        String v = barcodes.get(i).getRawValue();
+                        all[i] = v == null ? "" : v.trim();
+                    }
+                    onBarcodesRead(all);
                 })
                 .addOnCompleteListener(t -> proxy.close());
     }
 
-    private void onBarcodeRead(String raw) {
-        final String value = raw.trim();
+    /**
+     * 一批候选里挑出该录的那个。
+     *
+     * <p>STB ID / 光猫 SN 优先；MAC、遥控器 SN 一律丢弃；
+     * 全都认不出来时不瞎猜，提示用户手动输入。
+     */
+    private void onBarcodesRead(final String[] candidates) {
         ui.post(() -> {
-            long now = System.currentTimeMillis();
-            if (value.equals(lastValue) && now - lastHitAt < DEDUP_MS) {
+            String picked = SnRules.pickBest(candidates);
+            if (picked == null) {
+                // 画面里有码但都不符合规则，多半是扫到了 MAC 或遥控器 SN
+                String first = "";
+                int ignored = 0;
+                for (String c : candidates) {
+                    if (c.isEmpty()) {
+                        continue;
+                    }
+                    if (first.isEmpty()) {
+                        first = c;
+                    }
+                    ignored++;
+                }
+                if (!first.isEmpty()) {
+                    SnRules.Kind k = SnRules.classify(first);
+                    showHit("已忽略 " + ignored + " 个码（" + SnRules.label(k) + "）",
+                            "不是 STB ID，请对准上面的条码");
+                }
                 return;
             }
-            lastValue = value;
+
+            long now = System.currentTimeMillis();
+            if (picked.equals(lastValue) && now - lastHitAt < DEDUP_MS) {
+                return;
+            }
+            lastValue = picked;
             lastHitAt = now;
-            addValue(value, true);
+
+            int ignored = 0;
+            for (String c : candidates) {
+                if (!c.isEmpty() && !c.equals(picked)) {
+                    ignored++;
+                }
+            }
+            addValue(picked, true, ignored);
         });
     }
 
@@ -339,6 +377,10 @@ public class ScanActivity extends AppCompatActivity {
     }
 
     private void addValue(String value, boolean fromCamera) {
+        addValue(value, fromCamera, 0);
+    }
+
+    private void addValue(String value, boolean fromCamera, int ignoredOthers) {
         if (TextUtils.isEmpty(value)) {
             return;
         }
@@ -356,7 +398,13 @@ public class ScanActivity extends AppCompatActivity {
         adapter.notifyDataSetChanged();
         scrollToGroup(activeGroup);
         refreshAll();
-        showHit(value, "已加入「" + activeGroup + "」");
+
+        String tag = "已加入「" + activeGroup + "」";
+        if (ignoredOthers > 0) {
+            tag += "，忽略另外 " + ignoredOthers + " 个码";
+        }
+        showHit(value, tag);
+
         if (fromCamera) {
             haptic();
         }
