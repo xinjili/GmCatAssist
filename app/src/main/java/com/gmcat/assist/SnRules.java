@@ -19,12 +19,19 @@ public final class SnRules {
     /** 33 位、0033 开头，最严格的形态。 */
     private static final Pattern STB_ID_STRICT = Pattern.compile("^0033[0-9A-Fa-f]{29}$");
 
-    /** 华为等光猫的 SN：HWTC 字面，或等价的十六进制 48575443。 */
-    private static final Pattern ONT_SN = Pattern.compile("^(HWTC[0-9A-Za-z]{8,20}|48575443[0-9A-Fa-f]{8,20})$");
-
-    /** 部分 FTTR / 其他厂商光猫的 SN 前缀（烽火 FHTT、中兴 ZTEG 等）。 */
-    private static final Pattern ONT_SN_OTHER = Pattern.compile(
-            "^(FHTT|ZTEG|EC8E|FHT|HGU|CMDC|CMHI|GPON)[0-9A-Za-z]{6,24}$");
+    /**
+     * 光猫 / FTTR 的 SN 前缀对照（厂商 ID）。
+     *
+     * <p>标签上印的是 4 个字母的厂商代码：HWTC=华为，ZTEG=中兴，FHTT=烽火，
+     * YHTC=友华，NEBL=贝尔，ALCL=阿尔卡特/贝尔系，SKYW=创维，CMDC=中移物联，
+     * CIOT=中智物联。
+     *
+     * <p>同一厂商的 8 位十六进制写法（如华为 48575443）只在系统内部用，
+     * 实际标签上见不到，所以不认那种形式。
+     */
+    private static final Pattern ONT_SN = Pattern.compile(
+            "^(HWTC|ZTEG|FHTT|YHTC|NEBL|ALCL|SKYW|CMDC|CIOT|CMCC|CMHI|EC8E|FHT|HGU)"
+                    + "[0-9A-Za-z]{5,24}$");
 
     private static final Pattern MAC = Pattern.compile(
             "^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$");
@@ -62,7 +69,7 @@ public final class SnRules {
         if (MAC.matcher(raw.trim()).matches()) {
             return Kind.MAC;
         }
-        if (ONT_SN.matcher(v).matches() || ONT_SN_OTHER.matcher(v).matches()) {
+        if (ONT_SN.matcher(v).matches()) {
             return Kind.ONT_SN;
         }
         // 遥控器 SN：标签上以 99 开头的 15~20 位纯数字
@@ -120,6 +127,47 @@ public final class SnRules {
             }
             if (classify(c) == Kind.ONT_SN) {
                 return c.trim();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 兜底：没有命中任何已知厂商前缀时，挑一个「最像 SN」的候选。
+     *
+     * <p>厂商前缀表是有限的，新厂商 / 贴牌机的前缀可能不在表里。
+     * 这时候宁可收下来并打上「未确认」标记，也不该一声不吭地丢掉 ——
+     * 用户至少能在列表里看见，自己判断对不对。
+     *
+     * <p>排除 MAC（带冒号/连字符）、STB ID（33 位十六进制）、纯数字的遥控器码。
+     */
+    public static String pickUnknownLikeSn(String[] candidates) {
+        if (candidates == null) {
+            return null;
+        }
+        for (String c : candidates) {
+            if (c == null) {
+                continue;
+            }
+            String raw = c.trim();
+            String v = raw.replaceAll("[\\s\\-]", "");
+            if (v.isEmpty()) {
+                continue;
+            }
+            // 排除明显不是 SN 的：MAC、STB ID、遥控器码
+            if (MAC.matcher(raw).matches()) {
+                continue;
+            }
+            if (STB_ID.matcher(v).matches() || STB_ID_STRICT.matcher(v).matches()) {
+                continue;
+            }
+            if (v.matches("^99\\d{13,18}$")) {
+                continue;
+            }
+            // 剩下的里优先「字母+数字混合」或长度 >= 8 的
+            boolean alphaNum = v.matches(".*[A-Za-z].*") && v.matches(".*[0-9].*");
+            if (alphaNum && v.length() >= 8 && v.length() <= 32) {
+                return raw;
             }
         }
         return null;

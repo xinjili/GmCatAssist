@@ -203,7 +203,7 @@ public class ScanActivity extends AppCompatActivity {
         if (SnRules.needsStbFilter(activeGroup)) {
             tvModeHint.setText("「" + activeGroup + "」：只录 STB ID，标签上其他码自动忽略");
         } else if (SnRules.needsOntSnFilter(activeGroup)) {
-            tvModeHint.setText("「" + activeGroup + "」：只录 SN（HWTC / 48575443 开头）");
+            tvModeHint.setText("「" + activeGroup + "」：只录 SN（HWTC / ZTEG / FHTT 等厂商前缀）");
         } else {
             tvModeHint.setText("「" + activeGroup + "」：新扫到的会归到这个类型");
         }
@@ -368,14 +368,24 @@ public class ScanActivity extends AppCompatActivity {
                 }
             } else if (ontMode) {
                 picked = SnRules.pickOntSn(candidates);
+                boolean unverified = false;
                 if (picked == null) {
-                    notifyNoMatch(candidates, "光猫 SN（HWTC / 48575443 开头）");
-                    return;
+                    // 没有命中已知厂商前缀。可能是新厂商，也可能扫到了别的码。
+                    // 兜底收一个「最像 SN」的，并明确告诉用户这个没经过校验。
+                    picked = SnRules.pickUnknownLikeSn(candidates);
+                    if (picked == null) {
+                        notifyNoMatch(candidates, "光猫 SN");
+                        return;
+                    }
+                    unverified = true;
                 }
                 for (String c : candidates) {
                     if (!c.isEmpty() && !c.equals(picked)) {
                         ignored++;
                     }
+                }
+                if (unverified) {
+                    showHit(picked, "未识别的厂商前缀，已先收下，请确认标签");
                 }
             } else {
                 picked = "";
