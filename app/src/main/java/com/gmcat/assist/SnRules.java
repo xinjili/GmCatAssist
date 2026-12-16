@@ -22,6 +22,10 @@ public final class SnRules {
     /** 华为等光猫的 SN：HWTC 字面，或等价的十六进制 48575443。 */
     private static final Pattern ONT_SN = Pattern.compile("^(HWTC[0-9A-Za-z]{8,20}|48575443[0-9A-Fa-f]{8,20})$");
 
+    /** 部分 FTTR / 其他厂商光猫的 SN 前缀（烽火 FHTT、中兴 ZTEG 等）。 */
+    private static final Pattern ONT_SN_OTHER = Pattern.compile(
+            "^(FHTT|ZTEG|EC8E|FHT|HGU|CMDC|CMHI|GPON)[0-9A-Za-z]{6,24}$");
+
     private static final Pattern MAC = Pattern.compile(
             "^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$");
 
@@ -58,7 +62,7 @@ public final class SnRules {
         if (MAC.matcher(raw.trim()).matches()) {
             return Kind.MAC;
         }
-        if (ONT_SN.matcher(v).matches()) {
+        if (ONT_SN.matcher(v).matches() || ONT_SN_OTHER.matcher(v).matches()) {
             return Kind.ONT_SN;
         }
         // 遥控器 SN：标签上以 99 开头的 15~20 位纯数字
@@ -86,6 +90,39 @@ public final class SnRules {
         }
         String n = groupName.replace(" ", "");
         return n.contains("机顶盒") || n.contains("IPTV") || n.contains("OTT");
+    }
+
+    /**
+     * 当前选中的类型是否属于「光猫 / FTTR」——只录 SN（HWTC / 48575443 开头）。
+     *
+     * <p>这些设备的标签上也可能有 MAC、WiFi 名等并排的码，同样要按格式挑，
+     * 只是目标不是 STB ID 而是光猫 SN。
+     */
+    public static boolean needsOntSnFilter(String groupName) {
+        if (groupName == null) {
+            return false;
+        }
+        String n = groupName.replace(" ", "");
+        return n.contains("光猫") || n.contains("FTTR") || n.contains("光猫");
+    }
+
+    /**
+     * 从一批候选里挑光猫 SN（HWTC / 48575443 开头）。
+     * 找不到返回 null。
+     */
+    public static String pickOntSn(String[] candidates) {
+        if (candidates == null) {
+            return null;
+        }
+        for (String c : candidates) {
+            if (c == null || c.trim().isEmpty()) {
+                continue;
+            }
+            if (classify(c) == Kind.ONT_SN) {
+                return c.trim();
+            }
+        }
+        return null;
     }
 
     /**

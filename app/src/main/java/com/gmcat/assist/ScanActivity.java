@@ -195,13 +195,15 @@ public class ScanActivity extends AppCompatActivity {
         updateModeHint();
     }
 
-    /** 提示当前类型是否在按 STB ID 严格挑选，避免用户困惑于行为差异。 */
+    /** 提示当前类型采用哪种筛选模式，避免用户困惑于行为差异。 */
     private void updateModeHint() {
         if (tvModeHint == null) {
             return;
         }
         if (SnRules.needsStbFilter(activeGroup)) {
             tvModeHint.setText("「" + activeGroup + "」：只录 STB ID，标签上其他码自动忽略");
+        } else if (SnRules.needsOntSnFilter(activeGroup)) {
+            tvModeHint.setText("「" + activeGroup + "」：只录 SN（HWTC / 48575443 开头）");
         } else {
             tvModeHint.setText("「" + activeGroup + "」：新扫到的会归到这个类型");
         }
@@ -280,8 +282,11 @@ public class ScanActivity extends AppCompatActivity {
         Preview preview = new Preview.Builder().build();
         preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
+        // 相机默认给的分辨率可能偏低，细长的一维码（如 33 位 STB ID）会解不出来。
+        // ML Kit 要求条码最小单元至少 2 像素宽，所以往高分辨率要。
         ImageAnalysis analysis = new ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setTargetResolution(new android.util.Size(1280, 720))
                 .build();
         analysis.setAnalyzer(analyzer, this::analyzeFrame);
 
@@ -336,35 +341,35 @@ public class ScanActivity extends AppCompatActivity {
     /**
      * 一批候选里挑出该录的那个。
      *
-     * <p>只有机顶盒类类型才按 STB ID 严格挑；其他设备直接取第一个非空码，
-     * 因为它们的标签通常只有一个码，套用 STB 规则会把正确内容误拒。
+     * <p>三种模式，按当前选中的类型决定：
+     * <ul>
+     *   <li>机顶盒类：只认 STB ID（33 位、0033 开头）；</li>
+     *   <li>光猫 / FTTR：只认光猫 SN（HWTC / 48575443 开头）；</li>
+     *   <li>其他：取第一个非空码（标签通常只有一个）。</li>
+     * </ul>
      */
     private void onBarcodesRead(final String[] candidates) {
         ui.post(() -> {
             boolean stbMode = SnRules.needsStbFilter(activeGroup);
+            boolean ontMode = SnRules.needsOntSnFilter(activeGroup);
 
             String picked;
             int ignored = 0;
             if (stbMode) {
                 picked = SnRules.pickBest(candidates);
                 if (picked == null) {
-                    // 画面里有码但都不符合规则，多半扫到了 MAC 或遥控器 SN
-                    String first = "";
-                    int seen = 0;
-                    for (String c : candidates) {
-                        if (c.isEmpty()) {
-                            continue;
-                        }
-                        if (first.isEmpty()) {
-                            first = c;
-                        }
-                        seen++;
+                    notifyNoMatch(candidates, "STB ID");
+                    return;
+                }
+                for (String c : candidates) {
+                    if (!c.isEmpty() && !c.equals(picked)) {
+                        ignored++;
                     }
-                    if (!first.isEmpty()) {
-                        SnRules.Kind k = SnRules.classify(first);
-                        showHit("已忽略 " + seen + " 个码（" + SnRules.label(k) + "）",
-                                "不是 STB ID，请对准上面的条码");
-                    }
+                }
+            } else if (ontMode) {
+                picked = SnRules.pickOntSn(candidates);
+                if (picked == null) {
+                    notifyNoMatch(candidates, "光猫 SN（HWTC / 48575443 开头）");
                     return;
                 }
                 for (String c : candidates) {
@@ -394,6 +399,27 @@ public class ScanActivity extends AppCompatActivity {
 
             addValue(picked, true, ignored);
         });
+    }
+
+    /** 画面里有码但都不符合当前类型的规则时，告诉用户看到了什么、该对准哪个。 */
+    private void notifyNoMatch(String[] candidates, String want) {
+        String first = "";
+        int seen = 0;
+        for (String c : candidates) {
+            if (c.isEmpty()) {
+                continue;
+            }
+            if (first.isEmpty()) {
+                first = c;
+            }
+            seen++;
+        }
+        if (first.isEmpty()) {
+            return;
+        }
+        SnRules.Kind k = SnRules.classify(first);
+        showHit("已忽略 " + seen + " 个码（" + SnRules.label(k) + "）",
+                "不是" + want + "，请对准对应的条码");
     }
 
     // ---------------- 录入 ----------------
