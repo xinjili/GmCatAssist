@@ -93,6 +93,8 @@ public class MainActivity extends Activity {
 
     /** 当前推荐的频段：默认 5G。 */
     private boolean use5g = true;
+    /** 正在打开引导页，避免 onResume 反复启动。 */
+    private boolean openingGuide = false;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -108,7 +110,16 @@ public class MainActivity extends Activity {
         buildCredentialCard();
 
         if (!Prefs.ready(this)) {
-            showStatus(KIND_WARN, "识别接口还没配置。点右上角「设置」填入 API Key 和模型名，先配一次就好。");
+            // 配置缺失的提示文案分两种：跳过引导 vs 还没配
+            if (Prefs.onboarded(this)) {
+                showStatus(KIND_WARN, "识别接口还没配置（已跳过引导）。"
+                        + "点右上角「设置」补上就能拍照识别；扫码录 SN 和测速可以直接用。");
+            } else {
+                showStatus(KIND_WARN, "识别接口还没配置。点右上角「设置」填入 API Key 和模型名，先配一次就好。");
+            }
+        } else if (!Prefs.onboarded(this)) {
+            // 已有配置（老用户升级上来）就不再弹引导
+            Prefs.setOnboarded(this, true);
         }
     }
 
@@ -221,8 +232,20 @@ public class MainActivity extends Activity {
 
     private void shoot() {
         if (!Prefs.ready(this)) {
-            showStatus(KIND_WARN, "先点右上角「设置」，填入 API Key 和模型名。");
-            startActivity(new Intent(this, SettingsActivity.class));
+            // 没配接口：直接给一个明确的补配置入口，而不是直接把人踢去设置页
+            if (!Prefs.onboarded(this)) {
+                // 首次引导还没走完，重新打开引导
+                startActivity(new Intent(this, OnboardingActivity.class));
+                return;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("识别接口还没配置")
+                    .setMessage("拍照识别需要 API Key 和模型名。\n\n"
+                            + "配好之后就能拍光猫标签自动读信息了。")
+                    .setPositiveButton("去填写", (d, w) -> startActivity(
+                            new Intent(this, SettingsActivity.class)))
+                    .setNegativeButton("先不用", null)
+                    .show();
             return;
         }
         try {
@@ -1044,6 +1067,18 @@ public class MainActivity extends Activity {
                 && WifiHelper.norm(cur).equals(WifiHelper.norm(targetSsid))) {
             btnAdmin.setVisibility(View.VISIBLE);
         }
+
+        // 首次启动且没走过引导：先走一遍。用标记防重入，避免 onResume 反复触发。
+        if (!Prefs.onboarded(this) && !openingGuide) {
+            openingGuide = true;
+            startActivity(new Intent(this, OnboardingActivity.class));
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        openingGuide = false;
     }
 
     @Override

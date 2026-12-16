@@ -42,6 +42,15 @@ public final class Prefs {
         return !apiKey(c).trim().isEmpty() && !model(c).trim().isEmpty();
     }
 
+    /** 是否已经走过（或跳过）首次引导。 */
+    public static boolean onboarded(Context c) {
+        return sp(c).getBoolean("onboarded", false);
+    }
+
+    public static void setOnboarded(Context c, boolean v) {
+        sp(c).edit().putBoolean("onboarded", v).apply();
+    }
+
     private Prefs() {
     }
 }

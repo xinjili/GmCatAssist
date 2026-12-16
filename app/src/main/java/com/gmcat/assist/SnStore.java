@@ -136,12 +136,14 @@ public class SnStore {
         return null;
     }
 
-    /** 单个分组复制：标题 + 每行一个。 */
+    /** 单个分组复制：只输出 SN，每行一个，不带类别名。 */
     public static String textOf(Group g) {
         StringBuilder sb = new StringBuilder();
-        sb.append(g.name).append("：");
-        for (String s : g.items) {
-            sb.append('\n').append(s);
+        for (int i = 0; i < g.items.size(); i++) {
+            if (i > 0) {
+                sb.append('\n');
+            }
+            sb.append(g.items.get(i));
         }
         return sb.toString();
     }
