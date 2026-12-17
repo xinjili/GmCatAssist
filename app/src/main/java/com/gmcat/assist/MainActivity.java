@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private LinearLayout snBox;
     private LinearLayout cardCredential;
     private LinearLayout credentialRows;
+    private LinearLayout cardTips;
 
     private TextView dot5g;
     private TextView dot24g;
@@ -146,6 +147,7 @@ public class MainActivity extends Activity {
         snBox = findViewById(R.id.snBox);
         cardCredential = findViewById(R.id.cardCredential);
         credentialRows = findViewById(R.id.credentialRows);
+        cardTips = findViewById(R.id.cardTips);
 
         dot5g = findViewById(R.id.dot5g);
         dot24g = findViewById(R.id.dot24g);
@@ -348,6 +350,7 @@ public class MainActivity extends Activity {
             cardCredential.setVisibility(View.GONE);
             boxAdminTop.setVisibility(View.GONE);
             btnAdmin.setVisibility(View.GONE);
+            cardTips.setVisibility(View.VISIBLE);
             String extra = (r != null && !r.note.isEmpty()) ? "（" + r.note + "）" : "";
             showStatus(KIND_ERROR,
                     "没能从标签上认出可用的无线信息" + extra + "。换个角度、避开反光再拍一张。");
@@ -355,6 +358,9 @@ public class MainActivity extends Activity {
         }
 
         lastResult = r;
+
+        // 有识别结果了，技巧卡让位给信息卡
+        cardTips.setVisibility(View.GONE);
         etSsid5g.setText(r.ssid5g);
         etPwd5g.setText(r.pwd5g);
         etSsid24g.setText(r.ssid24g);
