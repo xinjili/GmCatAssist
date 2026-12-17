@@ -39,8 +39,6 @@ public final class SnRules {
     /** 不带分隔符的 12 位十六进制。ZTE 等光猫标签上 MAC 条码就是这种裸写法。 */
     private static final Pattern BARE_MAC = Pattern.compile("^[0-9A-Fa-f]{12}$");
 
-    private static final Pattern URL = Pattern.compile("(?i)^(https?://|www\\.).*");
-
     private SnRules() {
     }
 
@@ -71,7 +69,7 @@ public final class SnRules {
         if (STB_ID_STRICT.matcher(v).matches() || STB_ID.matcher(v).matches()) {
             return Kind.STB_ID;
         }
-        if (MAC.matcher(raw.trim()).matches()) {
+        if (MAC.matcher(raw.trim()).matches() || BARE_MAC.matcher(v).matches()) {
             return Kind.MAC;
         }
         if (ONT_SN.matcher(v).matches()) {
@@ -132,54 +130,6 @@ public final class SnRules {
             }
             if (classify(c) == Kind.ONT_SN) {
                 return c.trim();
-            }
-        }
-        return null;
-    }
-
-    /**
-     * 兜底：没有命中任何已知厂商前缀时，挑一个「最像 SN」的候选。
-     *
-     * <p>厂商前缀表是有限的，新厂商 / 贴牌机的前缀可能不在表里。
-     * 这时候宁可收下来并打上「未确认」标记，也不该一声不吭地丢掉 ——
-     * 用户至少能在列表里看见，自己判断对不对。
-     *
-     * <p>排除：MAC（带冒号/连字符或裸 12 位十六进制）、STB ID（33 位十六进制）、
-     * 网址、纯数字的遥控器码、带点号的其他编号。
-     */
-    public static String pickUnknownLikeSn(String[] candidates) {
-        if (candidates == null) {
-            return null;
-        }
-        for (String c : candidates) {
-            if (c == null) {
-                continue;
-            }
-            String raw = c.trim();
-            String v = raw.replaceAll("[\\s\\-]", "");
-            if (v.isEmpty()) {
-                continue;
-            }
-            // 排除明显不是 SN 的：MAC（含裸 12 位十六进制）、STB ID、网址
-            if (MAC.matcher(raw).matches() || BARE_MAC.matcher(v).matches()) {
-                continue;
-            }
-            if (URL.matcher(raw).matches()) {
-                continue;
-            }
-            if (STB_ID.matcher(v).matches() || STB_ID_STRICT.matcher(v).matches()) {
-                continue;
-            }
-            if (v.matches("^99\\d{13,18}$")) {
-                continue;
-            }
-            // 带点号、空格、斜杠这类的多半是别的编号（如点分格式的 SN），不要
-            if (raw.matches(".*[./\\\\:@].*")) {
-                continue;
-            }
-            boolean alphaNum = v.matches(".*[A-Za-z].*") && v.matches(".*[0-9].*");
-            if (alphaNum && v.length() >= 8 && v.length() <= 32) {
-                return raw;
             }
         }
         return null;

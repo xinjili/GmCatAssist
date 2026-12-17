@@ -368,24 +368,17 @@ public class ScanActivity extends AppCompatActivity {
                 }
             } else if (ontMode) {
                 picked = SnRules.pickOntSn(candidates);
-                boolean unverified = false;
                 if (picked == null) {
-                    // 没有命中已知厂商前缀。可能是新厂商，也可能扫到了别的码。
-                    // 兜底收一个「最像 SN」的，并明确告诉用户这个没经过校验。
-                    picked = SnRules.pickUnknownLikeSn(candidates);
-                    if (picked == null) {
-                        notifyNoMatch(candidates, "光猫 SN");
-                        return;
-                    }
-                    unverified = true;
+                    // 光猫模式只认已知厂商前缀的 SN。
+                    // 不做「看起来像 SN 就收下」的兜底 —— 那样会混进 MAC、网址、
+                    // 以及其他编号（如 LQ0RTAN 这类），污染列表。
+                    notifyNoMatch(candidates, "光猫 SN");
+                    return;
                 }
                 for (String c : candidates) {
                     if (!c.isEmpty() && !c.equals(picked)) {
                         ignored++;
                     }
-                }
-                if (unverified) {
-                    showHit(picked, "未识别的厂商前缀，已先收下，请确认标签");
                 }
             } else {
                 picked = "";
