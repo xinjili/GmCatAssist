@@ -42,13 +42,16 @@ public final class Prefs {
         return !apiKey(c).trim().isEmpty() && !model(c).trim().isEmpty();
     }
 
-    /** 是否已经走过（或跳过）首次引导。 */
-    public static boolean onboarded(Context c) {
-        return sp(c).getBoolean("onboarded", false);
+    /**
+     * 某个功能板块的引导是否已经看过。
+     * 用 key 区分：guide_shoot（拍照识别）、guide_scan（扫码录 SN）。
+     */
+    public static boolean guideSeen(Context c, String key) {
+        return sp(c).getBoolean("guide_" + key, false);
     }
 
-    public static void setOnboarded(Context c, boolean v) {
-        sp(c).edit().putBoolean("onboarded", v).apply();
+    public static void setGuideSeen(Context c, String key) {
+        sp(c).edit().putBoolean("guide_" + key, true).apply();
     }
 
     private Prefs() {

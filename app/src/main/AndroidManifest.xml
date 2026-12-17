@@ -64,19 +64,19 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".OnboardingActivity"
-            android:exported="false"
-            android:label="首次使用引导"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name=".ScanActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:label="@string/scan_title"
             android:screenOrientation="portrait"
             android:theme="@style/ScanTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".GuideActivity"
+            android:exported="false"
+            android:label="功能指引"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
     </application>
