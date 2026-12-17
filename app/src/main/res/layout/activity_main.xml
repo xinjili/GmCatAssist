@@ -34,10 +34,14 @@
                 android:id="@+id/btnSettings"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:padding="8dp"
+                android:background="@drawable/bg_pill_ghost"
+                android:paddingLeft="14dp"
+                android:paddingTop="7dp"
+                android:paddingRight="14dp"
+                android:paddingBottom="7dp"
                 android:text="设置"
                 android:textColor="@color/brand"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <TextView
@@ -49,17 +53,77 @@
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
-        <!-- 拍照按钮 -->
-        <Button
-            android:id="@+id/btnShoot"
+        <!-- ===== 两个并列的功能入口 ===== -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="106dp"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/bg_btn_primary"
-            android:text="拍照识别"
-            android:textColor="@color/white"
-            android:textSize="19sp"
-            android:textStyle="bold" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <!-- 光猫拍照识别 -->
+            <LinearLayout
+                android:id="@+id/btnShoot"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="92dp"
+                android:background="@drawable/bg_feature_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/tvShootTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="光猫拍照识别"
+                    android:textColor="@color/white"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="拍标签，读名称密码"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- 扫码录 SN -->
+            <LinearLayout
+                android:id="@+id/btnScanSn"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="12dp"
+                android:layout_weight="1"
+                android:minHeight="92dp"
+                android:background="@drawable/bg_feature_card_alt"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="扫码录 SN"
+                    android:textColor="@color/brand"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="批量扫码，按类型分组"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <!-- 进后台（顶部，识别成功后出现） -->
         <LinearLayout
@@ -107,17 +171,6 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
-
-        <!-- 扫码录 SN（与识别无关，扫领来的设备用） -->
-        <Button
-            android:id="@+id/btnScanSn"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_btn_ghost"
-            android:text="扫码录 SN"
-            android:textColor="@color/brand"
-            android:textSize="15sp" />
 
         <!-- 加载中 -->
         <LinearLayout

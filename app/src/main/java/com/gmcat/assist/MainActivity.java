@@ -45,13 +45,14 @@ public class MainActivity extends Activity {
     private static final int KIND_ERROR = 2;
     private static final int KIND_INFO = 3;
 
-    private Button btnShoot;
+    private View btnShoot;
+    private TextView tvShootTitle;
     private Button btnConnect5g;
     private Button btnConnect24g;
     private Button btnAdmin;
     private Button btnAdminTop;
     private Button btnSpeedTest;
-    private Button btnScanSn;
+    private View btnScanSn;
     private TextView btnSettings;
     private TextView tvSubtitle;
     private TextView tvStatus;
@@ -125,6 +126,7 @@ public class MainActivity extends Activity {
 
     private void bindViews() {
         btnShoot = findViewById(R.id.btnShoot);
+        tvShootTitle = findViewById(R.id.tvShootTitle);
         btnConnect5g = findViewById(R.id.btnConnect5g);
         btnConnect24g = findViewById(R.id.btnConnect24g);
         btnAdmin = findViewById(R.id.btnAdmin);
@@ -166,7 +168,13 @@ public class MainActivity extends Activity {
     }
 
     private void bindClicks() {
-        btnShoot.setOnClickListener(v -> shoot());
+        // 卡片是 LinearLayout，子节点在 setEnabled(false) 时仍可点，受控于 shoot() 内部判断
+        btnShoot.setOnClickListener(v -> {
+            if (!btnShoot.isEnabled()) {
+                return;
+            }
+            shoot();
+        });
         btnAdmin.setOnClickListener(v -> openAdmin());
         btnAdminTop.setOnClickListener(v -> openAdmin());
         btnSpeedTest.setOnClickListener(v -> openSpeedTest());
@@ -344,7 +352,7 @@ public class MainActivity extends Activity {
         card24g.setVisibility(View.VISIBLE);
         cardCredential.setVisibility(View.VISIBLE);
         btnAdmin.setVisibility(View.GONE);
-        btnShoot.setText(R.string.reshoot);
+        tvShootTitle.setText(R.string.reshoot);
         tvSubtitle.setText("点卡片切换频段，字段都能直接改");
 
         // 顶部进后台：识别出来就能点，旁边带上地址
@@ -955,9 +963,15 @@ public class MainActivity extends Activity {
         if (message != null && !message.isEmpty()) {
             tvLoading.setText(message);
         }
-        btnShoot.setEnabled(!loading);
+        setCardEnabled(btnShoot, !loading);
         btnConnect5g.setEnabled(!loading);
         btnConnect24g.setEnabled(!loading);
+    }
+
+    /** 卡片是 LinearLayout，setEnabled 不会自动改子节点外观，这里手动加一点“变淡”。 */
+    private void setCardEnabled(View card, boolean enabled) {
+        card.setEnabled(enabled);
+        card.setAlpha(enabled ? 1f : 0.5f);
     }
 
     private void showStatus(int kind, String message) {

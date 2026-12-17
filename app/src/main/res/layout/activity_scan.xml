@@ -86,7 +86,9 @@
         android:id="@+id/previewBox"
         android:layout_width="match_parent"
         android:layout_height="240dp"
-        android:background="#111111">
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:background="@drawable/bg_preview">
 
         <androidx.camera.view.PreviewView
             android:id="@+id/previewView"

@@ -109,6 +109,11 @@ public class ScanActivity extends AppCompatActivity {
 
     private void bindViews() {
         previewView = findViewById(R.id.previewView);
+        // 取景框圆角：让相机画面也被裁成圆角，和整体卡片风格一致
+        View previewBox = findViewById(R.id.previewBox);
+        if (previewBox != null) {
+            previewBox.setClipToOutline(true);
+        }
         tvScanHint = findViewById(R.id.tvScanHint);
         tvLastHit = findViewById(R.id.tvLastHit);
         tvCount = findViewById(R.id.tvCount);
