@@ -22,15 +22,20 @@ public final class SnRules {
     /**
      * 光猫 / FTTR 的 SN 前缀对照（厂商 ID）。
      *
-     * <p>标签上印的是 4 个字母的厂商代码：HWTC=华为，ZTEG=中兴，FHTT=烽火，
-     * YHTC=友华，NEBL=贝尔，ALCL=阿尔卡特/贝尔系，SKYW=创维，CMDC=中移物联，
-     * CIOT=中智物联。
+     * <p>标签上印的是 4 个字母的厂商代码，常见的有：
+     * HWTC=华为，ZTEG=中兴，FHTT=烽火，YHTC=友华，NEBL=贝尔，
+     * ALCL=阿尔卡特/诺基亚，SKYW=创维，CMDC=中移物联，CIOT=中智物联，
+     * TPLG/TPLN=TP-Link，TDTC=Tenda，HALN=HALNy，HUMA=Humax，
+     * SCOM=Sercomm，ASKY=Askey，SMBS=Sagemcom，ZYWN/ZYXE=Zyxel，
+     * NOK* 系=诺基亚，MSTC=Mitrastar，ELTX=Eltex 等。
      *
      * <p>同一厂商的 8 位十六进制写法（如华为 48575443）只在系统内部用，
      * 实际标签上见不到，所以不认那种形式。
      */
     private static final Pattern ONT_SN = Pattern.compile(
-            "^(HWTC|ZTEG|FHTT|YHTC|NEBL|ALCL|SKYW|CMDC|CIOT|CMCC|CMHI|EC8E|FHT|HGU)"
+            "^(HWTC|ZTEG|FHTT|YHTC|NEBL|ALCL|SKYW|CMDC|CIOT|CMCC|CMHI|EC8E|FHT|HGU"
+                    + "|TPLG|TPLN|TDTC|HALN|HUMA|SCOM|ASKY|SMBS|ZYWN|ZYXE|NOKG|NOKW"
+                    + "|MSTC|ELTX|KAON|ICTR|BLSH|ADTN|CDAT|UBNT|GNXS|DDKT|SGDV|PRLN)"
                     + "[0-9A-Za-z]{5,24}$");
 
     private static final Pattern MAC = Pattern.compile(
