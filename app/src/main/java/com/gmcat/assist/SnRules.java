@@ -113,7 +113,8 @@ public final class SnRules {
             return false;
         }
         String n = groupName.replace(" ", "");
-        return n.contains("光猫") || n.contains("FTTR") || n.contains("光猫");
+        // 光猫、FTTR 主/从 都走这套「只录 SN」规则
+        return n.contains("光猫") || n.contains("FTTR");
     }
 
     /**
