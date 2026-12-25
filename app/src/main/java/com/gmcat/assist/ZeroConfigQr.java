@@ -1,0 +1,227 @@
+package com.gmcat.assist;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * 解析光猫「零配置二维码」的内容（key=value&key=value 形式）。
+ *
+ * <p>已确认的三家样本字段名统一，都含 ssid1 / wifipwd / username / userpwd /
+ * sn / ip / vendor / productname / date，部分带 mac / cmei / lanability：
+ *
+ * <pre>
+ * 华为 V175:      ssid1=CMCC-e6CH&wifipwd=ec4g4575&username=user&userpwd=cg#k7k3d
+ *                  &model=FTTR-Wi-Fi6&sn=HWTC45D8F7B9&ip=192.168.1.1&vendor=HUAWEI
+ *                  &productname=V175&date=202605&lanability=GE,GE,GE,GE
+ *                  &mac=D04E99A67DEB&cmei=111122546880590
+ * 烽火 HG6145D1:  ssid1=CMCC-Jx2T-5G-FAST&wifipwd=2wuue7jg&username=user&userpwd=mf3dsy5m
+ *                  &model=model2&sn=FHTT4E2B8360&ip=192.168.1.1&vendor=FH
+ *                  &productname=HG6145D1&date=202206
+ * 终端公司 H3-1s: ssid1=CMCC-ena5&wifipwd=7x262t7x&username=user&userpwd=jdrca
+ *                  &model=model1&sn=CMDCA465841A&ip=192.168.1.1&vendor=CMDC
+ *                  &productname=H3-1s&date=202210
+ * </pre>
+ *
+ * <p>注意：内容里可能有 '#'（如 userpwd=cg#k7k3d）、','（lanability=GE,GE,GE,GE），
+ * 所以必须按 '&' 切分、再按第一个 '=' 切，不能当 URL 参数去解析。
+ */
+public final class ZeroConfigQr {
+
+    private final Map<String, String> map = new HashMap<>();
+
+    private ZeroConfigQr() {
+    }
+
+    /**
+     * 尝试把扫码文本解析为零配置参数。
+     *
+     * @return 解析成功返回对象；不像零配置二维码时返回 null（调用方退回拍照识别）
+     */
+    public static ZeroConfigQr parse(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String s = raw.trim();
+        if (s.isEmpty() || !s.contains("=")) {
+            return null;
+        }
+        // 去掉可能存在的 ac:/前面怪字符，或包裹引号
+        s = s.replace("\"", "");
+        if (s.startsWith("{")) {
+            // JSON 形式没见过，先不处理
+            return null;
+        }
+
+        ZeroConfigQr q = new ZeroConfigQr();
+        for (String kv : s.split("&")) {
+            int eq = kv.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            String k = kv.substring(0, eq).trim().toLowerCase();
+            String v = kv.substring(eq + 1).trim();
+            if (k.isEmpty() || v.isEmpty()) {
+                continue;
+            }
+            q.map.put(k, v);
+        }
+
+        // 至少要有 ssid 或 sn 之一，才认为是零配置码，避免把随便一段含等号
+        // 的二维码（比如网址带 ?a=b）误判
+        boolean looksLikeZero = q.map.containsKey("ssid1")
+                || q.map.containsKey("wifipwd")
+                || q.map.containsKey("userpwd")
+                || (q.map.containsKey("sn") && q.map.containsKey("vendor"));
+        if (!looksLikeZero) {
+            return null;
+        }
+        if (q.ssid().isEmpty() && q.sn().isEmpty()) {
+            return null;
+        }
+        return q;
+    }
+
+    public String get(String key) {
+        String v = map.get(key.toLowerCase());
+        return v == null ? "" : v;
+    }
+
+    /** 2.4G 无线名（也常是唯一的名字，5G 名需另推）。 */
+    public String ssid() {
+        String v = get("ssid1");
+        if (v.isEmpty()) {
+            v = get("ssid");
+        }
+        return v;
+    }
+
+    /** 无线密码，两频段共用。 */
+    public String wifiPwd() {
+        String v = get("wifipwd");
+        if (v.isEmpty()) {
+            v = get("wifipwd5g");
+        }
+        if (v.isEmpty()) {
+            v = get("wifi_pwd");
+        }
+        return v;
+    }
+
+    public String adminUser() {
+        String v = get("username");
+        if (v.isEmpty()) {
+            v = get("user");
+        }
+        if (v.isEmpty()) {
+            v = get("adminuser");
+        }
+        return v;
+    }
+
+    public String adminPwd() {
+        String v = get("userpwd");
+        if (v.isEmpty()) {
+            v = get("password");
+        }
+        if (v.isEmpty()) {
+            v = get("adminpwd");
+        }
+        return v;
+    }
+
+    public String sn() {
+        return get("sn");
+    }
+
+    public String ip() {
+        String v = get("ip");
+        if (v.isEmpty()) {
+            v = get("gw");
+        }
+        return v;
+    }
+
+    public String vendor() {
+        return get("vendor");
+    }
+
+    public String productName() {
+        String v = get("productname");
+        if (v.isEmpty()) {
+            v = get("product");
+        }
+        return v;
+    }
+
+    public String model() {
+        return get("model");
+    }
+
+    public String mac() {
+        return get("mac");
+    }
+
+    public String cmei() {
+        return get("cmei");
+    }
+
+    public String date() {
+        return get("date");
+    }
+
+    public String lanability() {
+        return get("lanability");
+    }
+
+    /** 是否解析出了「至少一组可用的无线名 + 密码」。 */
+    public boolean usable() {
+        return !ssid().isEmpty() && !wifiPwd().isEmpty();
+    }
+
+    /**
+     * 转成和 AI 拍照识别一致的结果结构，这样后面的界面、连接流程完全复用。
+     *
+     * <p>关于 5G：二维码里只有 ssid1，某些机型（如烽火 CMCC-Jx2T-5G-FAST）
+     * 的名字本身带 -5G 字样，用「ssid1 + -5G」去推会推错。所以扫码来源
+     * 不自动推 5G，把 hasSeparate5g 置为 false，避免显示一个可能连不上的
+     * 5G 卡片；用户连上 2.4G 后再按需补。
+     */
+    public VisionClient.Result toResult() {
+        VisionClient.Result r = new VisionClient.Result();
+        r.ssid24g = ssid();
+        r.pwd24g = wifiPwd();
+        // 扫码只给了 ssid1，5G 名推不准 → 不自动生成
+        r.ssid5g = "";
+        r.pwd5g = "";
+        r.hasSeparate5g = false;
+
+        r.adminUrl = ip();
+        r.adminUser = adminUser();
+        r.adminPassword = adminPwd();
+        r.sn = sn();
+        r.mac = mac();
+        r.model = model().isEmpty() ? productName() : model();
+
+        StringBuilder extra = new StringBuilder();
+        appendExtra(extra, "产品名", productName());
+        appendExtra(extra, "厂商", vendor());
+        appendExtra(extra, "生产日期", date());
+        appendExtra(extra, "CMEI", cmei());
+        appendExtra(extra, "LAN口", lanability());
+        r.extra = extra.toString();
+
+        r.confidence = "high";
+        r.note = "来自零配置二维码";
+        return r;
+    }
+
+    private static void appendExtra(StringBuilder sb, String label, String value) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        if (sb.length() > 0) {
+            sb.append('；');
+        }
+        sb.append(label).append(": ").append(value);
+    }
+}

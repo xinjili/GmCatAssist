@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PERM = 103;
     private static final int REQ_GUIDE_SHOOT = 104;
     private static final int REQ_GUIDE_SCAN = 105;
+    private static final int REQ_QR_SCAN = 106;
 
     private static final int KIND_OK = 0;
     private static final int KIND_WARN = 1;
@@ -176,7 +177,7 @@ public class MainActivity extends Activity {
                         REQ_GUIDE_SHOOT);
                 return;
             }
-            shoot();
+            chooseReadWay();
         });
         btnAdmin.setOnClickListener(v -> openAdmin());
         btnAdminTop.setOnClickListener(v -> openAdmin());
@@ -249,6 +250,28 @@ public class MainActivity extends Activity {
 
     // ---------------- 拍照与识别 ----------------
 
+    /**
+     * 读光猫信息：先给两种方式选 —— 扫零配置二维码（快、不需要网络和 API Key），
+     * 或拍照识别（兜底，需要 API Key）。
+     */
+    private void chooseReadWay() {
+        new AlertDialog.Builder(this)
+                .setTitle("怎么读光猫信息")
+                .setItems(new String[]{
+                        "扫零配置二维码（快，不用联网）",
+                        "拍照识别标签（需要 AI 接口）"
+                }, (d, which) -> {
+                    if (which == 0) {
+                        startActivityForResult(
+                                new Intent(this, QrScanActivity.class), REQ_QR_SCAN);
+                    } else {
+                        shoot();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void shoot() {
         if (!Prefs.ready(this)) {
             new AlertDialog.Builder(this)
@@ -307,7 +330,7 @@ public class MainActivity extends Activity {
         // 引导看完 → 接着进入对应功能
         if (requestCode == REQ_GUIDE_SHOOT) {
             if (resultCode == RESULT_OK) {
-                shoot();
+                chooseReadWay();
             }
             return;
         }
@@ -317,6 +340,46 @@ public class MainActivity extends Activity {
             }
             return;
         }
+
+        if (requestCode == REQ_QR_SCAN) {
+            if (resultCode == RESULT_OK && data != null) {
+                VisionClient.Result r = resultFromQr(data);
+                onRecognized(r);
+            }
+            return;
+        }
+    }
+
+    /** 把 QR 扫码回传的字段拼成和拍照识别一致的 Result，走同一套展示流程。 */
+    private VisionClient.Result resultFromQr(Intent data) {
+        VisionClient.Result r = new VisionClient.Result();
+        r.ssid24g = data.getStringExtra(QrScanActivity.EXTRA_SSID);
+        if (r.ssid24g == null) r.ssid24g = "";
+        r.pwd24g = data.getStringExtra(QrScanActivity.EXTRA_PWD);
+        if (r.pwd24g == null) r.pwd24g = "";
+        r.adminUser = data.getStringExtra(QrScanActivity.EXTRA_USER);
+        if (r.adminUser == null) r.adminUser = "";
+        r.adminPassword = data.getStringExtra(QrScanActivity.EXTRA_USERPWD);
+        if (r.adminPassword == null) r.adminPassword = "";
+        r.sn = data.getStringExtra(QrScanActivity.EXTRA_SN);
+        if (r.sn == null) r.sn = "";
+        r.adminUrl = data.getStringExtra(QrScanActivity.EXTRA_IP);
+        if (r.adminUrl == null) r.adminUrl = "";
+        r.model = data.getStringExtra(QrScanActivity.EXTRA_MODEL);
+        if (r.model == null) r.model = "";
+        r.mac = data.getStringExtra(QrScanActivity.EXTRA_MAC);
+        if (r.mac == null) r.mac = "";
+        r.extra = data.getStringExtra(QrScanActivity.EXTRA_EXTRA);
+        if (r.extra == null) r.extra = "";
+
+        // 零配置二维码只给 ssid1，5G 名推不准 —— 不显示 5G 卡片
+        r.ssid5g = "";
+        r.pwd5g = "";
+        r.hasSeparate5g = false;
+
+        r.confidence = "high";
+        r.note = "来自零配置二维码";
+        return r;
     }
 
     private void recognize(Uri uri) {
@@ -392,20 +455,25 @@ public class MainActivity extends Activity {
         if (!r.note.isEmpty() || "low".equals(r.confidence) || "medium".equals(r.confidence)
                 || r.secondPass) {
             tvNote.setVisibility(View.VISIBLE);
-            StringBuilder why = new StringBuilder();
-            if (!r.note.isEmpty()) {
-                why.append(r.note);
-            }
-            if (r.secondPass) {
-                if (why.length() > 0) {
-                    why.append("；");
+            if (r.note.startsWith("来自零配置二维码")) {
+                // 扫码来源，准确度高，不需要「建议核对」
+                tvNote.setText("信息来自光猫标签上的零配置二维码");
+            } else {
+                StringBuilder why = new StringBuilder();
+                if (!r.note.isEmpty()) {
+                    why.append(r.note);
                 }
-                why.append("已复核一次");
+                if (r.secondPass) {
+                    if (why.length() > 0) {
+                        why.append("；");
+                    }
+                    why.append("已复核一次");
+                }
+                if (why.length() == 0) {
+                    why.append("识别把握不大");
+                }
+                tvNote.setText("提示：" + why + "，建议核对标签原件");
             }
-            if (why.length() == 0) {
-                why.append("识别把握不大");
-            }
-            tvNote.setText("提示：" + why + "，建议核对标签原件");
         } else {
             tvNote.setVisibility(View.GONE);
         }

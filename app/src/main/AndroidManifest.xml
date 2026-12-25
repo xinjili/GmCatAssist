@@ -79,6 +79,15 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".QrScanActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:label="扫码读光猫信息"
+            android:screenOrientation="portrait"
+            android:theme="@style/ScanTheme"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
 
 </manifest>
