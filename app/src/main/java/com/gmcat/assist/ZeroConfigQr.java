@@ -173,6 +173,11 @@ public final class ZeroConfigQr {
         return get("lanability");
     }
 
+    /** WiFi 制式，如 WiFi6。部分新机型（HN8546X6N、F7615MV3）带这个字段。 */
+    public String wifiType() {
+        return get("wifitype");
+    }
+
     /** 是否解析出了「至少一组可用的无线名 + 密码」。 */
     public boolean usable() {
         return !ssid().isEmpty() && !wifiPwd().isEmpty();
@@ -207,6 +212,7 @@ public final class ZeroConfigQr {
         appendExtra(extra, "厂商", vendor());
         appendExtra(extra, "生产日期", date());
         appendExtra(extra, "CMEI", cmei());
+        appendExtra(extra, "WiFi", wifiType());
         appendExtra(extra, "LAN口", lanability());
         r.extra = extra.toString();
 

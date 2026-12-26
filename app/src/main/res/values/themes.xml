@@ -33,6 +33,7 @@
     <style name="ValueField">
         <item name="android:textSize">17sp</item>
         <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
         <item name="android:textIsSelectable">true</item>
         <item name="android:paddingLeft">10dp</item>
         <item name="android:paddingRight">10dp</item>

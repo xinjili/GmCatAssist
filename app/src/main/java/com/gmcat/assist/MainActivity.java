@@ -431,6 +431,9 @@ public class MainActivity extends Activity {
         etAdminUrl.setText(r.adminUrl);
         etAdminUser.setText(r.adminUser);
         etAdminPwd.setText(r.adminPassword);
+        // 二维码里 username 是空的（如 H3C TX1806），给个提示，别让人对着空框猜
+        etAdminUser.setHint(r.adminUser.isEmpty() && !r.adminPassword.isEmpty()
+                ? "标签未给出账号" : "");
 
         showDeviceInfo(r);
 
