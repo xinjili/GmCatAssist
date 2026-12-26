@@ -372,10 +372,16 @@ public class MainActivity extends Activity {
         r.extra = data.getStringExtra(QrScanActivity.EXTRA_EXTRA);
         if (r.extra == null) r.extra = "";
 
-        // 零配置二维码只给 ssid1，5G 名推不准 —— 不显示 5G 卡片
-        r.ssid5g = "";
-        r.pwd5g = "";
-        r.hasSeparate5g = false;
+        // 零配置二维码只给 ssid1，按「2.4G 名 + -5G」推 5G 名，密码共用。各家命名基本一致。
+        if (!r.ssid24g.isEmpty()) {
+            r.ssid5g = r.ssid24g + "-5G";
+            r.pwd5g = r.pwd24g;
+            r.hasSeparate5g = true;
+        } else {
+            r.ssid5g = "";
+            r.pwd5g = "";
+            r.hasSeparate5g = false;
+        }
 
         r.confidence = "high";
         r.note = "来自零配置二维码";
@@ -459,8 +465,13 @@ public class MainActivity extends Activity {
                 || r.secondPass) {
             tvNote.setVisibility(View.VISIBLE);
             if (r.note.startsWith("来自零配置二维码")) {
-                // 扫码来源，准确度高，不需要「建议核对」
-                tvNote.setText("信息来自光猫标签上的零配置二维码");
+                // 扫码来源，准确度高，不需要「建议核对」；
+                // 5G 名是按 -5G 后缀推出来的，说明一下
+                if (r.hasSeparate5g && !r.ssid5g.isEmpty()) {
+                    tvNote.setText("信息来自标签上的零配置二维码；5G 名按「2.4G 名 + -5G」推得，密码与 2.4G 相同，如不对直接在卡片里改");
+                } else {
+                    tvNote.setText("信息来自光猫标签上的零配置二维码");
+                }
             } else {
                 StringBuilder why = new StringBuilder();
                 if (!r.note.isEmpty()) {

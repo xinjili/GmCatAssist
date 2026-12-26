@@ -244,19 +244,26 @@ public final class ZeroConfigQr {
     /**
      * 转成和 AI 拍照识别一致的结果结构，这样后面的界面、连接流程完全复用。
      *
-     * <p>关于 5G：二维码里只有 ssid1，某些机型（如烽火 CMCC-Jx2T-5G-FAST）
-     * 的名字本身带 -5G 字样，用「ssid1 + -5G」去推会推错。所以扫码来源
-     * 不自动推 5G，把 hasSeparate5g 置为 false，避免显示一个可能连不上的
-     * 5G 卡片；用户连上 2.4G 后再按需补。
+     * <p>关于 5G：二维码里只有 ssid1（2.4G 的名字），但 5G 名字有规律——
+     * 华为 / 中兴 / 贝尔等基本都是「2.4G 名 + -5G」，密码和 2.4G 相同。
+     * 所以这里按这个规律推出 5G 名称和密码，让 5G 卡片也显示出来；
+     * 用户可以在卡片里直接改。
      */
     public VisionClient.Result toResult() {
         VisionClient.Result r = new VisionClient.Result();
         r.ssid24g = ssid();
         r.pwd24g = wifiPwd();
-        // 扫码只给了 ssid1，5G 名推不准 → 不自动生成
-        r.ssid5g = "";
-        r.pwd5g = "";
-        r.hasSeparate5g = false;
+
+        // 5G 名 = 2.4G 名 + -5G，密码两频段共用。各家命名基本一致。
+        if (!r.ssid24g.isEmpty()) {
+            r.ssid5g = r.ssid24g + "-5G";
+            r.pwd5g = r.pwd24g;
+            r.hasSeparate5g = true;
+        } else {
+            r.ssid5g = "";
+            r.pwd5g = "";
+            r.hasSeparate5g = false;
+        }
 
         r.adminUrl = ip();
         r.adminUser = adminUser();
