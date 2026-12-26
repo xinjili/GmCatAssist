@@ -52,6 +52,12 @@ public final class ZeroConfigQr {
             return null;
         }
 
+        // 有的写法以分号结尾（专利 CN118200768A：...&date=xxx;），
+        // 不处理的话分号会被带进最后一个字段的 value 里
+        if (s.endsWith(";")) {
+            s = s.substring(0, s.length() - 1).trim();
+        }
+
         ZeroConfigQr q = new ZeroConfigQr();
         for (String kv : s.split("&")) {
             int eq = kv.indexOf('=');
@@ -157,6 +163,58 @@ public final class ZeroConfigQr {
         return get("model");
     }
 
+    /**
+     * 产品名称码（productname 字段）的人话解释。
+     *
+     * <p>中国移动《智慧家庭智能组网产品技术规范》1.4.2 节定义了 2 位数字的名称码：
+     * 01=Wi-Fi 5 路由器、11/30~31=Wi-Fi 6 路由器、32~33=Wi-Fi 7 路由器、
+     * 50=Wi-Fi 6 光网关、60=Wi-Fi 6 光路由 等。光网关/光路由的 productname
+     * 有时不是数字而是厂商自定义型号（如 HN8546X6N-30），原样返回。
+     */
+    public static String productNameCodeLabel(String code) {
+        if (code == null) {
+            return "";
+        }
+        switch (code.trim()) {
+            case "01":
+                return "Wi-Fi 5 路由器";
+            case "11":
+            case "30":
+            case "31":
+                return "Wi-Fi 6 路由器";
+            case "32":
+            case "33":
+                return "Wi-Fi 7 路由器";
+            case "04":
+                return "Wi-Fi 5 电力猫";
+            case "14":
+                return "Wi-Fi 6 电力猫";
+            case "08":
+                return "Wi-Fi 5 AP 面板";
+            case "13":
+                return "Wi-Fi 6 AP 面板";
+            case "34":
+                return "Wi-Fi 7 AP 面板";
+            case "12":
+                return "PoE 交换机";
+            case "16":
+            case "50":
+                return "Wi-Fi 6 光网关";
+            case "52":
+            case "53":
+                return "Wi-Fi 7 光网关";
+            case "55":
+                return "无频光网关";
+            case "60":
+                return "Wi-Fi 6 光路由";
+            case "62":
+            case "63":
+                return "Wi-Fi 7 光路由";
+            default:
+                return "";
+        }
+    }
+
     public String mac() {
         return get("mac");
     }
@@ -208,7 +266,14 @@ public final class ZeroConfigQr {
         r.model = model().isEmpty() ? productName() : model();
 
         StringBuilder extra = new StringBuilder();
-        appendExtra(extra, "产品名", productName());
+        String pn = productName();
+        String pnLabel = productNameCodeLabel(pn);
+        if (pnLabel.isEmpty()) {
+            appendExtra(extra, "产品名", pn);
+        } else {
+            // 产品名称码是数字（如 01），翻成人话再显示，原始编码也留一份
+            appendExtra(extra, "产品类型", pnLabel + "（" + pn + "）");
+        }
         appendExtra(extra, "厂商", vendor());
         appendExtra(extra, "生产日期", date());
         appendExtra(extra, "CMEI", cmei());
